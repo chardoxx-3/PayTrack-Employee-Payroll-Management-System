@@ -7,6 +7,7 @@
             <div class="card border-0 shadow-sm p-4">
                 <h5 class="fw-bold mb-4">Register New Employee</h5>
                 <form action="/employee/store" method="post">
+                    <?= csrf_field() ?>
                     <div class="row g-3">
 <div class="col-md-6">
                             <label class="form-label text-muted small fw-bold">EMPLOYEE ID</label>
@@ -27,8 +28,36 @@
                             <input type="hidden" name="office_id" id="office_id">
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label text-muted small fw-bold">CONTACT NUMBER</label>
+                            <label class="form-label text-primary small fw-bold"><i class="fas fa-credit-card me-1"></i>BANK / ATM ACCOUNT NUMBER</label>
+                            <input type="text" name="atm_account_no" class="form-control border-primary" placeholder="e.g. 1234-5678-90 (Landbank / LBP)">
+                            <div class="form-text small">Required for direct payroll bank deposit.</div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label text-muted small fw-bold">MONTHLY SALARY RATE (₱)</label>
+                            <input type="number" step="0.01" min="0" name="salary_rate" class="form-control" placeholder="0.00" value="<?= esc(old('salary_rate', '0.00')) ?>">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label text-muted small fw-bold">CONTACT NUMBER (OPTIONAL)</label>
                             <input type="text" name="contact_number" class="form-control" placeholder="09XX-XXX-XXXX">
+                        </div>
+                        <div class="col-12 mt-2">
+                            <div class="border-top pt-3 mb-1 text-muted small fw-bold">STATUTORY REMITTANCE IDs (OPTIONAL)</div>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label text-muted small fw-bold">GSIS BP NO.</label>
+                            <input type="text" name="gsis_bp_no" class="form-control form-control-sm" placeholder="e.g. 2000123456">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label text-muted small fw-bold">PAG-IBIG MID</label>
+                            <input type="text" name="pagibig_mid" class="form-control form-control-sm" placeholder="XXXX-XXXX-XXXX">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label text-muted small fw-bold">PHILHEALTH PIN</label>
+                            <input type="text" name="phic_pin" class="form-control form-control-sm" placeholder="XX-XXXXXXXXX-X">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label text-muted small fw-bold">BIR TIN</label>
+                            <input type="text" name="tin_no" class="form-control form-control-sm" placeholder="XXX-XXX-XXX">
                         </div>
                         <div class="col-12 mt-4 text-end">
                             <a href="/employee" class="btn btn-light px-4 me-2">Cancel</a>
@@ -53,7 +82,7 @@
 <div class="list-group mb-3" id="officeList">
                     <?php foreach($offices as $office): ?>
                         <div class="list-group-item d-flex justify-content-between align-items-center" id="office-row-<?= $office['id'] ?>">
-                            <span style="cursor:pointer; flex:1;" onclick="selectOffice('<?= $office['id'] ?>', '<?= esc($office['office_name']) ?>')">
+                            <span style="cursor:pointer; flex:1;" onclick="selectOffice('<?= $office['id'] ?>', '<?= esc($office['office_name'], 'js') ?>')">
                                 <?= esc($office['office_name']) ?>
                             </span>
                             <button type="button" class="btn btn-sm btn-outline-danger border-0" onclick="deleteOffice('<?= $office['id'] ?>')" title="Delete office">
@@ -80,13 +109,19 @@
         bootstrap.Modal.getInstance(document.getElementById('officeModal')).hide();
     }
 
+function csrfHeaders(extra = {}) {
+        const token = document.querySelector('meta[name="csrf-token"]')?.content || '';
+        const header = document.querySelector('meta[name="csrf-header"]')?.content || 'X-CSRF-TOKEN';
+        return Object.assign({ [header]: token }, extra);
+    }
+
 function addOffice() {
         const name = document.getElementById('new_office_name').value.trim();
         if (!name) return;
 
         fetch('/office/store', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            headers: csrfHeaders({ 'Content-Type': 'application/x-www-form-urlencoded' }),
             body: 'office_name=' + encodeURIComponent(name)
         })
         .then(res => res.json())
@@ -96,11 +131,20 @@ function addOffice() {
                 const row = document.createElement('div');
                 row.className = 'list-group-item d-flex justify-content-between align-items-center';
                 row.id = 'office-row-' + data.office.id;
-                row.innerHTML = `
-                    <span style="cursor:pointer; flex:1;" onclick="selectOffice('${data.office.id}', '${data.office.office_name}')">${data.office.office_name}</span>
-                    <button type="button" class="btn btn-sm btn-outline-danger border-0" onclick="deleteOffice('${data.office.id}')" title="Delete office">
-                        <i class="fas fa-trash"></i>
-                    </button>`;
+
+                const label = document.createElement('span');
+                label.style.cssText = 'cursor:pointer; flex:1;';
+                label.textContent = data.office.office_name;
+                label.addEventListener('click', () => selectOffice(data.office.id, data.office.office_name));
+
+                const delBtn = document.createElement('button');
+                delBtn.type = 'button';
+                delBtn.className = 'btn btn-sm btn-outline-danger border-0';
+                delBtn.title = 'Delete office';
+                delBtn.innerHTML = '<i class="fas fa-trash"></i>';
+                delBtn.addEventListener('click', () => deleteOffice(data.office.id));
+
+                row.append(label, delBtn);
                 list.appendChild(row);
 
                 document.getElementById('new_office_name').value = '';
@@ -112,7 +156,7 @@ function addOffice() {
     }
 
 function deleteOffice(id) {
-        fetch('/office/delete/' + id, { method: 'POST' })
+        fetch('/office/delete/' + id, { method: 'POST', headers: csrfHeaders() })
         .then(res => res.json())
         .then(data => {
             if (data.success) {

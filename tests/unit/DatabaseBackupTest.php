@@ -1,0 +1,92 @@
+<?php
+
+use App\Libraries\DatabaseBackup;
+use App\Models\AppSettingModel;
+use App\Models\EmployeeModel;
+use App\Models\JoDtrModel;
+use App\Models\OfficeModel;
+use App\Models\PayrollModel;
+use App\Models\PayrollPeriodModel;
+use CodeIgniter\Test\CIUnitTestCase;
+use CodeIgniter\Test\DatabaseTestTrait;
+
+final class DatabaseBackupTest extends CIUnitTestCase
+{
+    use DatabaseTestTrait;
+
+    protected $migrate     = true;
+    protected $migrateOnce = false;
+    protected $refresh     = true;
+    protected $namespace   = 'App';
+
+    public function testExportAndRestoreRoundTripPreservesJsonSnapshotsAndSettings(): void
+    {
+        $officeId = (int) (new OfficeModel())->insert(['office_name' => "MAYOR'S OFFICE"]);
+        $empId    = (int) (new EmployeeModel())->insert([
+            'employee_id'    => 'EMP-2026-001',
+            'full_name'      => "O'Connor, Maria",
+            'office_id'      => $officeId,
+            'position'       => 'Clerk',
+            'salary_rate'    => 25000.00,
+            'atm_account_no' => '1234-5678',
+        ]);
+        $snapshot = json_encode(['gsis_premium' => 2250.00, 'pagibig_mp2' => 500.00]);
+        (new PayrollModel())->insert([
+            'employee_id'        => $empId,
+            'payroll_period'     => '2026-11',
+            'gross_pay'          => 25000.00,
+            'total_deductions'   => 2750.00,
+            'net_pay'            => 22250.00,
+            'deduction_snapshot' => $snapshot,
+            'full_name_snapshot' => "O'Connor, Maria",
+        ]);
+        (new PayrollPeriodModel())->lock('2026-11', 1, 'Closed & audited');
+        (new JoDtrModel())->insert([
+            'employee_id'       => $empId,
+            'payroll_period'    => '2026-11',
+            'work_date'         => '2026-11-03',
+            'am_in'             => '08:05:10',
+            'am_out'            => '12:00:00',
+            'pm_in'             => '13:00:00',
+            'pm_out'            => '17:00:00',
+            'rendered_seconds'  => 28490,
+            'late_seconds'      => 310,
+            'undertime_seconds' => 0,
+            'remarks'           => "Late 'rain'",
+        ]);
+        (new AppSettingModel())->setMany(['mayor_name' => 'HON. TEST MAYOR']);
+
+        $backup = new DatabaseBackup($this->db);
+        $sql    = $backup->exportSql();
+        $this->assertStringStartsWith(DatabaseBackup::HEADER_MARKER, $sql);
+
+        // Wipe tables to simulate disaster
+        $this->db->table('jo_dtr_logs')->emptyTable();
+        $this->db->table('payroll_records')->emptyTable();
+        $this->db->table('employees')->emptyTable();
+        $this->db->table('payroll_periods')->emptyTable();
+        (new AppSettingModel())->setMany(['mayor_name' => 'OVERWRITTEN']);
+
+        // Restore without writing extra disk safety files during test
+        $result = $backup->restoreSql($sql, false);
+        $this->assertGreaterThan(0, $result['statements']);
+
+        $restoredEmp = (new EmployeeModel())->find($empId);
+        $this->assertSame("O'Connor, Maria", $restoredEmp['full_name']);
+
+        $restoredPr = (new PayrollModel())->where('employee_id', $empId)->where('payroll_period', '2026-11')->first();
+        $this->assertSame($snapshot, $restoredPr['deduction_snapshot']);
+        $this->assertTrue((new PayrollPeriodModel())->isLocked('2026-11'));
+        $restoredDtr = (new JoDtrModel())->getLogsForPeriod($empId, '2026-11');
+        $this->assertCount(1, $restoredDtr);
+        $this->assertSame(310, (int) $restoredDtr[0]['late_seconds']);
+        $this->assertSame("Late 'rain'", $restoredDtr[0]['remarks']);
+        $this->assertSame('HON. TEST MAYOR', (new AppSettingModel())->getAllSettings()['mayor_name']);
+    }
+
+    public function testRestoreRejectsInvalidHeader(): void
+    {
+        $this->expectException(\RuntimeException::class);
+        (new DatabaseBackup($this->db))->restoreSql('DROP TABLE users;', false);
+    }
+}

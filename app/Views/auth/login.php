@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/x-icon" href="<?= base_url('favicon.ico') ?>">
     <title>Sign In | Payroll Management System</title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
     <style>
         :root {
             --navy: #0f2a4a;
@@ -67,23 +67,10 @@
             gap: 14px;
         }
 
-        .brand-seal {
-            width: 46px;
-            height: 46px;
-            border: 1px solid rgba(255,255,255,0.35);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1.2rem;
-            font-weight: 700;
-            letter-spacing: 0.04em;
-        }
-
-        .brand-seal small {
-            font-size: 0.55rem;
-            letter-spacing: 0.2em;
-            display: block;
-            text-align: center;
+        .brand-logo-img {
+            width: 64px;
+            height: 64px;
+            object-fit: contain;
         }
 
         .brand-logo-text {
@@ -312,9 +299,7 @@
 <div class="login-page">
     <div class="login-brand">
         <div class="brand-head">
-            <div class="brand-seal">
-                LGU
-            </div>
+            <img src="<?= base_url('mahinoglgu.png') ?>" alt="LGU Mahinog Logo" class="brand-logo-img">
             <div class="brand-logo-text">
                 Municipality of Mahinog<br>
                 <span>Province of Camiguin</span>
@@ -344,10 +329,11 @@
             </div>
 
             <div class="login-alert" id="loginAlert">
-                <span><?= session()->getFlashdata('error') ?></span>
+                <span><?= esc(session()->getFlashdata('error')) ?></span>
             </div>
 
             <form action="<?= base_url('auth/authenticate') ?>" method="post" novalidate>
+                <?= csrf_field() ?>
                 <div class="form-group">
                     <label class="form-label" for="username">Username</label>
                     <input type="text" class="form-control" id="username" name="username" placeholder="Enter your username" required autofocus>
@@ -365,7 +351,7 @@
             </form>
 
             <div class="login-footer">
-                <div>Forgot password? <a href="#">Contact your system administrator</a></div>
+                <div>Forgot password? <strong>Contact your system administrator</strong></div>
                 <div class="secure-note">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
                     <span>Authorized personnel only. All activity is logged.</span>

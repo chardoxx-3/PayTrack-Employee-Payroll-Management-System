@@ -2,26 +2,60 @@
 
 <?= $this->section('content') ?>
 <div class="container-fluid">
-    <h4 class="fw-bold mb-4">Reports Center</h4>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <h4 class="fw-bold mb-0">Reports &amp; Remittances Center</h4>
+        <form action="/report" method="get" class="d-flex align-items-center gap-2">
+            <label class="small text-muted fw-bold mb-0">STATS PERIOD:</label>
+            <input type="month" name="period" class="form-control form-control-sm" value="<?= esc($period ?? date('Y-m')) ?>" onchange="this.form.submit()">
+        </form>
+    </div>
 
     <div class="row g-4">
         <!-- Report Generator Form -->
         <div class="col-md-4">
             <div class="card border-0 shadow-sm">
                 <div class="card-body p-4">
-                    <h6 class="fw-bold mb-3">Generate Summary Report</h6>
+                    <h6 class="fw-bold mb-3">Generate Summary / Remittance Report</h6>
                     <form action="/report/generate" method="get">
                         <div class="mb-3">
                             <label class="form-label text-muted small fw-bold">REPORT TYPE</label>
-                            <select name="report_type" class="form-select">
-                                <option value="office">Office-wise Summary</option>
-                                <option value="period">Monthly Payroll Record</option>
-                                <option value="deductions">Deduction Analysis</option>
+                            <select name="report_type" id="report_type_select" class="form-select" onchange="togglePeriodInputs()">
+                                <optgroup label="Payroll Summaries">
+                                    <option value="period">Monthly Payroll Record</option>
+                                    <option value="quarterly">Quarterly Report (3 Months)</option>
+                                    <option value="annual">Annual Report (12 Months)</option>
+                                    <option value="office">Office-wise Summary</option>
+                                    <option value="deductions">Deduction Analysis</option>
+                                </optgroup>
+                                <optgroup label="LGU Remittances &amp; Bank Advice">
+                                    <option value="remit_gsis">GSIS Remittance List (PS + GS + EC + Loans)</option>
+                                    <option value="remit_pagibig">Pag-IBIG Remittance List (PS + GS + MP2 + Loans)</option>
+                                    <option value="remit_phic">PhilHealth Remittance List (PS + GS + Diff)</option>
+                                    <option value="remit_bir">BIR Withholding Tax Summary</option>
+                                    <option value="bank_atm">Bank ATM Payroll Advice (1st &amp; 2nd Q)</option>
+                                </optgroup>
                             </select>
                         </div>
-                        <div class="mb-3">
+                        <div class="mb-3" id="month_input_group">
                             <label class="form-label text-muted small fw-bold">PAYROLL PERIOD</label>
-                            <input type="month" name="period" class="form-control" value="<?= date('Y-m') ?>">
+                            <input type="month" name="period" class="form-control" value="<?= esc($period ?? date('Y-m')) ?>">
+                        </div>
+                        <div class="mb-3 d-none" id="quarter_input_group">
+                            <label class="form-label text-muted small fw-bold">SELECT QUARTER</label>
+                            <select name="quarter" class="form-select">
+                                <option value="Q1">1st Quarter (Jan - Mar)</option>
+                                <option value="Q2">2nd Quarter (Apr - Jun)</option>
+                                <option value="Q3">3rd Quarter (Jul - Sep)</option>
+                                <option value="Q4">4th Quarter (Oct - Dec)</option>
+                            </select>
+                        </div>
+                        <div class="mb-3 d-none" id="year_input_group">
+                            <label class="form-label text-muted small fw-bold">SELECT YEAR</label>
+                            <select name="year" class="form-select">
+                                <?php $cy = date('Y'); for($y = $cy; $y >= $cy - 5; $y--): ?>
+                                    <option value="<?= $y ?>"><?= $y ?></option>
+                                <?php endfor; ?>
+                            </select>
                         </div>
                         <div class="mb-4">
                             <label class="form-label text-muted small fw-bold">OFFICE UNIT</label>
@@ -53,7 +87,7 @@
                 <div class="col-6">
                     <div class="card border-0 shadow-sm p-4 text-center">
                         <i class="fas fa-coins fa-2x text-success mb-2"></i>
-                        <p class="text-muted small mb-0">Total Net Pay (<?= date('F Y') ?>)</p>
+                        <p class="text-muted small mb-0">Total Net Pay (<?= esc($period_label ?? date('F Y')) ?>)</p>
                         <h4 class="fw-bold">₱<?= number_format($total_net, 2) ?></h4>
                     </div>
                 </div>
@@ -75,4 +109,27 @@
         </div>
     </div>
 </div>
+
+<script>
+function togglePeriodInputs() {
+    const type = document.getElementById('report_type_select').value;
+    const monthGroup = document.getElementById('month_input_group');
+    const quarterGroup = document.getElementById('quarter_input_group');
+    const yearGroup = document.getElementById('year_input_group');
+
+    if (type === 'quarterly') {
+        monthGroup.classList.add('d-none');
+        quarterGroup.classList.remove('d-none');
+        yearGroup.classList.remove('d-none');
+    } else if (type === 'annual') {
+        monthGroup.classList.add('d-none');
+        quarterGroup.classList.add('d-none');
+        yearGroup.classList.remove('d-none');
+    } else {
+        monthGroup.classList.remove('d-none');
+        quarterGroup.classList.add('d-none');
+        yearGroup.classList.add('d-none');
+    }
+}
+</script>
 <?= $this->endSection() ?>

@@ -19,24 +19,37 @@ protected $allowedFields    = [
         'salary_rate', 
         'employment_status', 
         'is_active',
-        'atm_account_no'
+        'atm_account_no',
+        'gsis_bp_no',
+        'pagibig_mid',
+        'phic_pin',
+        'tin_no'
     ];
 
-protected $validationRules = [
-        'employee_id' => 'required|is_unique[employees.employee_id]',
+    protected $validationRules = [
+        'id'          => 'permit_empty|is_natural_no_zero',
+        'employee_id' => 'required|is_unique[employees.employee_id,id,{id}]',
         'full_name'   => 'required',
         'position'    => 'required',
-        'office_id'   => 'required|numeric'
+        'office_id'   => 'required|numeric',
     ];
 
     /**
-     * Search functionality as described in the requirements
+     * Generates the next sequential employee code (e.g. EMP-2026-005) using the
+     * maximum existing numeric suffix rather than count()+1 so deletions never collide.
      */
-    public function searchEmployees($keyword)
+    public function nextCode(string $prefix, ?string $year = null): string
     {
-        return $this->table($this->table)
-                    ->like('employee_id', $keyword)
-                    ->orLike('full_name', $keyword)
-                    ->findAll();
+        $year = $year ?? date('Y');
+        $base = "{$prefix}-{$year}-";
+        $rows = $this->select('employee_id')->like('employee_id', $base, 'after')->findAll();
+        $max = 0;
+        foreach ($rows as $row) {
+            $suffix = substr((string) $row['employee_id'], strlen($base));
+            if (ctype_digit($suffix)) {
+                $max = max($max, (int) $suffix);
+            }
+        }
+        return $base . str_pad((string) ($max + 1), 3, '0', STR_PAD_LEFT);
     }
 }
